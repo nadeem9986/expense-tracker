@@ -461,8 +461,19 @@
       labelEl.textContent = "Screenshot attached (reader offline)";
       return;
     }
-    Tesseract.recognize(blob, "upi", { langPath: "https://n4deem.is-a.dev/expense-tracker", gzip: false }).then(function (res) {
-      var found = parseReceipt(res.data.text || "");
+    labelEl.textContent = "Reading screenshot...";
+    Tesseract.recognize(blob, "eng").then(function (r1) {
+      return Tesseract.recognize(blob, "upi", { langPath: "https://n4deem.is-a.dev/expense-tracker", gzip: false }).then(function (r2) {
+        return [r1, r2];
+      });
+    }).then(function (rs) {
+      var stock = parseReceipt(rs[0].data.text || "");
+      var found = parseReceipt(rs[1].data.text || "");
+      /* two passes: stock model for payee/date/direction, fine-tuned for amount/ID */
+      found.payee = stock.payee || found.payee;
+      found.date = stock.date || found.date;
+      found.dir = stock.dir || found.dir;
+      var disagree = stock.amount != null && found.amount != null && stock.amount !== found.amount;
       var bits = [];
       if (found.amount) {
         document.getElementById("amt").value = found.amount;
@@ -483,6 +494,7 @@
         if (/^\d{12}$/.test(found.tid)) bits.push("ID " + found.tid);
         else warn = "ID read as " + found.tid + ", not 12 digits, check it";
       }
+      if (disagree) warn = (warn ? warn + " · " : "") + "two readers disagree on amount (" + fmt(stock.amount) + " vs " + fmt(found.amount) + ")";
       if (found.amount == null) warn = (warn ? warn + " · " : "") + "amount not read";
       labelEl.style.color = warn ? "#e05252" : "";
       labelEl.textContent = bits.length
