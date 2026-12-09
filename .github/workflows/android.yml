@@ -60,6 +60,7 @@ jobs:
           FLAGS=""
           if [ "${{ steps.test.outcome }}" != "success" ]; then FLAGS="--prerelease"; NOTE="EMULATOR TEST FAILED - do not use."; else NOTE="Emulator test passed (Android 11 API 30, exact APK, offline)."; fi
           NOTE="$NOTE Signing key: $KEY."
+          find evidence -type f -empty -delete
           for f in evidence/*; do mv "$f" "evidence/$TAG-$(basename $f)"; done
           gh release create $TAG $APK evidence/* $FLAGS --title "Money Ledger $TAG" --notes "$NOTE"
       - name: Fail if emulator test failed
