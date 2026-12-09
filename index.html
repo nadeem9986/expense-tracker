@@ -136,12 +136,14 @@
     <section class="card">
       <h2>People</h2>
       <div id="people"></div>
-      <button class="ghost-btn" id="renameToggle">Rename people</button>
+      <button class="ghost-btn" id="renameToggle">Manage people</button>
       <div id="settings">
         <div style="height:10px"></div>
-        <input type="text" id="nm0" maxlength="20" placeholder="Your name">
-        <input type="text" id="nm1" maxlength="20" placeholder="Person 2 name">
-        <input type="text" id="nm2" maxlength="20" placeholder="Person 3 name">
+        <div id="nmList"></div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input type="text" id="newName" maxlength="20" placeholder="New person's name" style="margin:0;flex:1">
+          <button class="ghost-btn" id="addMember" style="width:auto;padding:0 16px;margin:0">Add person</button>
+        </div>
         <button class="ghost-btn" id="saveNames" style="border-color:var(--gold);color:var(--gold)">Save names</button>
       </div>
     </section>
@@ -206,7 +208,8 @@
 (function () {
   "use strict";
   var KEY = "money-ledger-v1";
-  var COLORS = ["#d9a521", "#5b9dd9", "#7bc47f"];
+  var COLORS = ["#d9a521", "#5b9dd9", "#7bc47f", "#d9726b", "#a98ae0", "#4cc2c2", "#e0a35c", "#c46fa3"];
+  function colorOf(i) { return COLORS[i % COLORS.length]; }
 
   /* ---------- state ---------- */
   var state = load();
@@ -217,7 +220,7 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.members) && s.members.length === 3 && Array.isArray(s.txns)) return s;
+      if (s && Array.isArray(s.members) && s.members.length >= 1 && Array.isArray(s.txns)) return s;
     } catch (e) {}
     return { members: ["Me", "Member 2", "Member 3"], txns: [], theme: null };
   }
@@ -320,11 +323,13 @@
 
   /* ---------- home render ---------- */
   function renderHome() {
-    var held = balance(1) + balance(2);
+    var held = 0, parts = [];
+    state.members.forEach(function (m, i) {
+      if (i > 0) { held += balance(i); parts.push(m + ": " + fmt(balance(i))); }
+    });
     document.getElementById("heroAmt").textContent = fmt(held);
-    document.getElementById("heroSub").textContent =
-      esc(state.members[1]) + ": " + fmt(balance(1)) + " · " + esc(state.members[2]) + ": " + fmt(balance(2)) +
-      " · yours (" + esc(state.members[0]) + "): " + fmt(balance(0));
+    parts.push("yours (" + state.members[0] + "): " + fmt(balance(0)));
+    document.getElementById("heroSub").textContent = parts.join(" · ");
 
     var ppl = document.getElementById("people");
     ppl.innerHTML = "";
@@ -333,7 +338,7 @@
       b.type = "button"; b.className = "person";
       var bal = balance(i);
       b.innerHTML =
-        '<span class="dot" style="background:' + COLORS[i] + '"></span>' +
+        '<span class="dot" style="background:' + colorOf(i) + '"></span>' +
         '<span class="nm">' + esc(m) + (i === 0 ? " <small>your own money</small>" : " <small>money you hold</small>") + "</span>" +
         '<span class="bal' + (bal < 0 ? " neg" : "") + '">' + fmt(bal) + '</span><span class="go">›</span>';
       b.addEventListener("click", function () { openStatement(i); });
@@ -462,8 +467,8 @@
       return;
     }
     labelEl.textContent = "Reading screenshot...";
-    Tesseract.recognize(blob, "eng").then(function (r1) {
-      return Tesseract.recognize(blob, "upi", { langPath: "https://n4deem.is-a.dev/expense-tracker", gzip: false }).then(function (r2) {
+    Tesseract.recognize(blob, "eng", ocrOpts("eng")).then(function (r1) {
+      return Tesseract.recognize(blob, "upi", ocrOpts("upi")).then(function (r2) {
         return [r1, r2];
       });
     }).then(function (rs) {
@@ -588,6 +593,29 @@
     else done();
   });
 
+  /* ---------- saving files (browser download, or Android app bridge) ---------- */
+  function saveBlob(blob, name, share) {
+    if (window.AndroidBridge) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        AndroidBridge.saveFile(name, blob.type || "application/octet-stream", String(fr.result).split(",")[1], !!share);
+      };
+      fr.readAsDataURL(blob);
+      return;
+    }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+  }
+  function ocrOpts(lang) {
+    if (window.AndroidBridge) {
+      var base = location.href.replace(/[^\/]*$/, "") + "tess/";
+      return { workerPath: base + "worker.min.js", corePath: base + "core", langPath: base, gzip: false, workerBlobURL: false };
+    }
+    return lang === "upi" ? { langPath: "https://n4deem.is-a.dev/expense-tracker", gzip: false } : {};
+  }
+
   /* ---------- image modal ---------- */
   var modalBlob = null, modalUrl = null;
   function openModal(imgId) {
@@ -607,44 +635,51 @@
   document.getElementById("closeModal").addEventListener("click", closeModal);
   document.getElementById("dlBtn").addEventListener("click", function () {
     if (!modalBlob) return;
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(modalBlob);
-    a.download = "payment-proof.jpg";
-    a.click();
+    saveBlob(modalBlob, "payment-proof.jpg", false);
   });
   document.getElementById("shareBtn").addEventListener("click", function () {
     if (!modalBlob) return;
     var f = new File([modalBlob], "payment-proof.jpg", { type: "image/jpeg" });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    if (window.AndroidBridge) {
+      saveBlob(modalBlob, "payment-proof.jpg", true);
+    } else if (navigator.canShare && navigator.canShare({ files: [f] })) {
       navigator.share({ files: [f], title: "Payment proof" }).catch(function () {});
     } else {
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(modalBlob);
-      a.download = "payment-proof.jpg";
-      a.click();
+      saveBlob(modalBlob, "payment-proof.jpg", false);
     }
   });
 
-  /* ---------- rename ---------- */
-  document.getElementById("renameToggle").addEventListener("click", function () {
-    var s = document.getElementById("settings");
-    s.classList.toggle("open");
-    if (s.classList.contains("open")) {
-      for (var i = 0; i < 3; i++) document.getElementById("nm" + i).value = state.members[i];
-    }
-  });
-  document.getElementById("saveNames").addEventListener("click", function () {
-    for (var i = 0; i < 3; i++) {
-      var v = document.getElementById("nm" + i).value.trim();
-      if (v) state.members[i] = v;
-    }
-    save(); renderHome();
-    document.getElementById("settings").classList.remove("open");
-  });
-
-  /* ---------- statement CSV ---------- */
-  document.getElementById("csvBtn").addEventListener("click", function () {
-    var m = stmtMember;
+  /* ---------- manage people (rename, add, remove) ---------- */
+  var draftNames = [];
+  function renderPeopleEditor() {
+    var box = document.getElementById("nmList");
+    box.innerHTML = "";
+    draftNames.forEach(function (n, i) {
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px;margin-bottom:8px";
+      var inp = document.createElement("input");
+      inp.type = "text"; inp.maxLength = 20; inp.value = n; inp.className = "nmInput";
+      inp.style.cssText = "margin:0;flex:1";
+      inp.placeholder = i === 0 ? "Your name" : "Name";
+      inp.addEventListener("input", function () { draftNames[i] = inp.value; });
+      row.appendChild(inp);
+      if (i > 0) {
+        var rm = document.createElement("button");
+        rm.type = "button"; rm.className = "ghost-btn rmBtn"; rm.textContent = "Remove";
+        rm.style.cssText = "width:auto;padding:0 14px;margin:0;color:#e05252;border-color:#e05252";
+        rm.addEventListener("click", function () { removeMember(i); });
+        row.appendChild(rm);
+      }
+      box.appendChild(row);
+    });
+  }
+  function applyDraftNames() {
+    draftNames.forEach(function (n, i) {
+      var v = (n || "").trim();
+      if (v && i < state.members.length) state.members[i] = v;
+    });
+  }
+  function statementCsv(m) {
     var rows = state.txns.filter(function (t) { return t.m === m; })
       .sort(function (a, b) { return a.date === b.date ? a.ts - b.ts : a.date < b.date ? -1 : 1; });
     var run = 0;
@@ -655,11 +690,59 @@
         '"' + (t.note || "").replace(/"/g, '""') + '"',
         (t.type === "in" ? "" : "-") + t.amount, run, t.img ? "yes" : "no"].join(","));
     });
-    var blob = new Blob([lines.join("\n")], { type: "text/csv" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "statement-" + state.members[m].toLowerCase().replace(/\s+/g, "-") + ".csv";
-    a.click();
+    return lines.join("\n");
+  }
+  function removeMember(i) {
+    var name = state.members[i];
+    var mine = state.txns.filter(function (t) { return t.m === i; });
+    var bal = balance(i);
+    var msg = "Remove " + name + "?";
+    if (mine.length) {
+      msg += "\n\nTheir " + mine.length + " entr" + (mine.length === 1 ? "y" : "ies") + " (balance " + fmt(bal) + ") and proof screenshots will be deleted from this app." +
+        "\nA statement file is saved to Downloads first. Use Backup first if you want to keep the screenshots.";
+      if (bal !== 0) msg += "\n\nNote: they still have a balance of " + fmt(bal) + ".";
+    }
+    if (!confirm(msg)) return;
+    applyDraftNames();
+    if (mine.length) saveBlob(new Blob([statementCsv(i)], { type: "text/csv" }), "statement-" + name.toLowerCase().replace(/\s+/g, "-") + "-removed.csv", false);
+    Promise.all(mine.filter(function (t) { return t.img; }).map(function (t) { return imgDel(t.img); })).then(function () {
+      state.txns = state.txns.filter(function (t) { return t.m !== i; });
+      state.txns.forEach(function (t) { if (t.m > i) t.m -= 1; });
+      state.members.splice(i, 1);
+      draftNames = state.members.slice();
+      if (who >= state.members.length || who === i) who = 0; else if (who > i) who -= 1;
+      stmtMember = 0;
+      document.getElementById("stmtView").classList.remove("on");
+      document.getElementById("homeView").classList.add("on");
+      save(); renderHome(); renderPeopleEditor();
+    });
+  }
+  document.getElementById("renameToggle").addEventListener("click", function () {
+    var s = document.getElementById("settings");
+    s.classList.toggle("open");
+    if (s.classList.contains("open")) { draftNames = state.members.slice(); renderPeopleEditor(); }
+  });
+  document.getElementById("addMember").addEventListener("click", function () {
+    var inp = document.getElementById("newName");
+    var v = inp.value.trim();
+    if (!v) return;
+    if (state.members.length >= 30) { alert("That is the maximum number of people."); return; }
+    applyDraftNames();
+    state.members.push(v);
+    inp.value = "";
+    draftNames = state.members.slice();
+    save(); renderHome(); renderPeopleEditor();
+  });
+  document.getElementById("saveNames").addEventListener("click", function () {
+    applyDraftNames();
+    save(); renderHome();
+    document.getElementById("settings").classList.remove("open");
+  });
+
+  /* ---------- statement CSV ---------- */
+  document.getElementById("csvBtn").addEventListener("click", function () {
+    var m = stmtMember;
+    saveBlob(new Blob([statementCsv(m)], { type: "text/csv" }), "statement-" + state.members[m].toLowerCase().replace(/\s+/g, "-") + ".csv", true);
   });
 
   /* ---------- backup / restore ---------- */
@@ -679,10 +762,7 @@
       pairs.forEach(function (p) { if (p[1]) images[p[0]] = p[1]; });
       var payload = { app: "money-ledger", version: 1, members: state.members, txns: state.txns, images: images };
       var blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "money-ledger-backup-" + new Date().toLocaleDateString("en-CA").replace(/-/g, "") + ".json";
-      a.click();
+      saveBlob(blob, "money-ledger-backup-" + new Date().toLocaleDateString("en-CA").replace(/-/g, "") + ".json", true);
     });
   });
   document.getElementById("restoreBtn").addEventListener("click", function () {
@@ -695,7 +775,7 @@
     r.onload = function () {
       try {
         var p = JSON.parse(r.result);
-        if (p.app !== "money-ledger" || !Array.isArray(p.txns)) throw 0;
+        if (p.app !== "money-ledger" || !Array.isArray(p.txns) || !Array.isArray(p.members) || p.members.length < 1) throw 0;
         var jobs = Object.keys(p.images || {}).map(function (id) {
           return fetch(p.images[id]).then(function (x) { return x.blob(); }).then(function (b) { return imgPut(id, b); });
         });
