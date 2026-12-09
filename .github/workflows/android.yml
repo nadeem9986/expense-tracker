@@ -1,0 +1,67 @@
+name: android
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android-project.b64', 'index.html', 'upi.traineddata', '.github/workflows/android.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Unpack project and assemble offline assets
+        run: |
+          base64 -d android-project.b64 | tar -xz
+          cp t-gpay.png t-phonepe.png t-paytm.png android/ci/
+          bash android/ci/assemble.sh
+      - name: Signing key
+        env:
+          KS: ${{ secrets.ML_KEYSTORE_B64 }}
+          PW: ${{ secrets.ML_STORE_PASS }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > /tmp/ml.jks; echo "ML_STORE_PASS=$PW" >> $GITHUB_ENV; echo "KEY=stable" >> $GITHUB_ENV
+          else keytool -genkeypair -keystore /tmp/ml.jks -alias moneyledger -keyalg RSA -keysize 2048 -validity 10000 -storepass tempkey123 -keypass tempkey123 -dname "CN=Money Ledger"; echo "ML_STORE_PASS=tempkey123" >> $GITHUB_ENV; echo "KEY=ephemeral" >> $GITHUB_ENV; fi
+          echo "ML_KEYSTORE=/tmp/ml.jks" >> $GITHUB_ENV
+      - name: Build release APK
+        run: |
+          export ML_VERSION_CODE=${{ github.run_number }} ML_VERSION_NAME=1.0.${{ github.run_number }}
+          cd android && gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../MoneyLedger-v1.0.${{ github.run_number }}.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test exact APK on Android emulator
+        id: test
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: bash android/ci/run-test.sh MoneyLedger-v1.0.${{ github.run_number }}.apk evidence
+      - name: Publish release with evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v1.0.${{ github.run_number }}
+          APK=MoneyLedger-$TAG.apk
+          sha256sum $APK | tee evidence/SHA256.txt
+          FLAGS=""
+          if [ "${{ steps.test.outcome }}" != "success" ]; then FLAGS="--prerelease"; NOTE="EMULATOR TEST FAILED - do not use."; else NOTE="Emulator test passed (Android 11 API 30, exact APK, offline)."; fi
+          NOTE="$NOTE Signing key: $KEY."
+          for f in evidence/*; do mv "$f" "evidence/$TAG-$(basename $f)"; done
+          gh release create $TAG $APK evidence/* $FLAGS --title "Money Ledger $TAG" --notes "$NOTE"
+      - name: Fail if emulator test failed
+        if: steps.test.outcome != 'success'
+        run: exit 1
