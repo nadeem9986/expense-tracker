@@ -150,6 +150,7 @@
 
     <section class="card">
       <h2>Add entry</h2>
+      <div style="color:var(--muted);font-size:.8rem;margin:-6px 0 10px">Type it in yourself, or add a payment screenshot to fill it in for you. You can also share a screenshot to this app straight from GPay, PhonePe, Paytm or your gallery.</div>
       <form id="addForm">
         <label class="f">Person</label>
         <div class="row" id="whoChips"></div>
@@ -161,7 +162,7 @@
         <div class="row"><input type="text" id="note" maxlength="60" placeholder="e.g. rent share, groceries"></div>
         <label class="f">Date</label>
         <div class="row"><input type="date" id="date" required></div>
-        <label class="f">Payment screenshot (proof for their spends)</label>
+        <label class="f">Payment screenshot (optional, proof for their spends)</label>
         <div class="row">
           <button type="button" class="shot-btn" id="shotBtn">📷 Add screenshot</button>
           <input type="file" id="shotInput" accept="image/*" style="display:none">
@@ -790,6 +791,20 @@
     this.value = "";
   });
 
+  /* image shared in from another app (Android share sheet) */
+  window.receiveShared = function (mime, b64) {
+    try {
+      var bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var f = new File([arr], "shared-screenshot", { type: mime || "image/png" });
+      if (document.getElementById("stmtView").classList.contains("on")) document.getElementById("backBtn").click();
+      var dt = new DataTransfer(); dt.items.add(f);
+      shotInput.files = dt.files;
+      shotInput.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("addForm").scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    } catch (e) { return false; }
+  };
   document.getElementById("date").value = new Date().toLocaleDateString("en-CA");
   applyTheme();
   renderHome();
