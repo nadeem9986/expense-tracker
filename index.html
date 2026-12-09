@@ -595,8 +595,8 @@
       if (found.dir && found.dir !== ttype) { ttype = found.dir; renderChips(); }
       var warn = "";
       if (found.tid) {
-        if (/^\d{12}$/.test(found.tid)) bits.push("ID " + found.tid);
-        else warn = "ID read as " + found.tid + ", not 12 digits, check it";
+        if (found.tkind !== "rrn" || /^\d{12}$/.test(found.tid)) bits.push("ID " + found.tid);
+        else warn = "bank reference read as " + found.tid + ", not 12 digits, check it";
       }
       if (disagree) warn = (warn ? warn + " · " : "") + "two readers disagree on amount (" + fmt(stock.amount) + " vs " + fmt(found.amount) + ")";
       if (found.amount == null) warn = (warn ? warn + " · " : "") + "amount not read";
@@ -631,8 +631,13 @@
         if (name.length >= 3) { out.payee = name; break; }
       }
     }
-    var um = t.match(/(?:UPI transaction ID|UPI Ref\.?\s?No\.?|Transaction ID|UTR)\s*[:\-]?\s*([0-9A-Za-z]{8,22})/i);
-    if (um) out.tid = um[1];
+    /* IDs: only a bank reference (RRN, UPI Ref No, UTR) is always 12 digits.
+       Other labels (UPI transaction ID, Transaction ID, Order ID...) vary by app, so never flag those. */
+    var rrnRe = /(?:UPI\s*Ref(?:erence)?\.?(?:\s*(?:No|Number|ID)\.?)?|UTR(?:\s*(?:No|Number)\.?)?|RRN|Bank\s*Ref(?:erence)?\.?(?:\s*(?:No|Number)\.?)?)\s*[:#\-]?\s*([0-9A-Za-z]{6,22})/i;
+    var othRe = /(?:UPI\s*transaction\s*ID|Transaction\s*(?:ID|No\.?|Number)|Txn\s*(?:ID|No\.?)|Order\s*ID|Reference\s*(?:ID|No\.?|Number)|Ref\s*ID|Payment\s*ID)\s*[:#\-]?\s*([0-9A-Za-z_\-]{6,40})/i;
+    var um = t.match(rrnRe);
+    if (um) { out.tid = um[1]; out.tkind = "rrn"; }
+    else { um = t.match(othRe); if (um) { out.tid = um[1]; out.tkind = "other"; } }
     var dm = t.match(/(\d{1,2})[\s\/.-](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s,.-]?(\d{2,4})/i);
     if (dm) {
       var mon = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(dm[2].toLowerCase().slice(0, 3)) / 3 + 1;
