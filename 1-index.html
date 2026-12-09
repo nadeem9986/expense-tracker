@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Expense Tracker</title>
+<meta name="description" content="Track expenses for 3 members and see exactly how much of your own money you have spent.">
+<meta name="theme-color" content="#0d0d0f" id="metaTheme">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --gold: #d9a521;
+    --gold-soft: rgba(217, 165, 33, 0.16);
+    --radius: 16px;
+  }
+  html[data-theme="dark"] {
+    --bg: #0d0d0f;
+    --card: #17171b;
+    --card-2: #1e1e23;
+    --text: #f3ecdc;
+    --muted: #9a937f;
+    --line: #2a2a31;
+    --danger: #e5636a;
+  }
+  html[data-theme="light"] {
+    --bg: #f6f1e5;
+    --card: #fffdf6;
+    --card-2: #f1ead9;
+    --text: #1c1a15;
+    --muted: #7c7462;
+    --line: #e3dcc8;
+    --danger: #c44047;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    min-height: 100vh;
+    transition: background .25s ease, color .25s ease;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px 96px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--line);
+    max-width: 560px; margin: 0 auto;
+  }
+  header h1 { font-size: 1.15rem; letter-spacing: .04em; font-weight: 700; }
+  header h1 span { color: var(--gold); }
+  .icon-btn {
+    background: none; border: 1.5px solid var(--gold); color: var(--gold);
+    width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; font-size: 1rem;
+    transition: transform .2s ease;
+  }
+  .icon-btn:active { transform: scale(.9); }
+
+  .month-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 18px 0 14px; gap: 8px;
+  }
+  .month-nav .lbl { font-weight: 600; font-size: 1.02rem; text-align: center; flex: 1; }
+  .nav-btn {
+    background: var(--card); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 8px 14px; font-size: 1rem; cursor: pointer;
+  }
+  .all-btn {
+    background: none; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 999px; padding: 6px 12px; font-size: .78rem; cursor: pointer;
+  }
+  .all-btn.on { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+
+  .hero {
+    background: linear-gradient(135deg, var(--card) 0%, var(--card-2) 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    margin-bottom: 14px;
+  }
+  .hero .tag { font-size: .8rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .hero .amt { font-size: 2.4rem; font-weight: 800; color: var(--gold); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .hero .sub { font-size: .85rem; color: var(--muted); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px; }
+
+  .member-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .member-row + .member-row { border-top: 1px solid var(--line); }
+  .member-row .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .member-row .nm { flex: 1; font-weight: 600; font-size: .95rem; }
+  .member-row .nm small { display: block; color: var(--muted); font-weight: 400; font-size: .75rem; }
+  .member-row .val { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--card-2); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+
+  form .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  label.f { display: block; font-size: .78rem; color: var(--muted); margin: 0 0 6px 2px; }
+  input[type="number"], input[type="text"], input[type="date"] {
+    width: 100%; background: var(--card-2); border: 1px solid var(--line);
+    color: var(--text); border-radius: 12px; padding: 12px 14px; font-size: 1rem;
+    outline: none;
+  }
+  input:focus { border-color: var(--gold); }
+  .chip {
+    border: 1px solid var(--line); background: var(--card-2); color: var(--text);
+    border-radius: 999px; padding: 9px 14px; font-size: .88rem; cursor: pointer;
+  }
+  .chip.on { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); font-weight: 600; }
+  .add-btn {
+    width: 100%; background: var(--gold); color: #141310; border: none;
+    border-radius: 12px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .add-btn:active { filter: brightness(.92); }
+
+  .exp { display: flex; align-items: center; gap: 12px; padding: 11px 2px; }
+  .exp + .exp { border-top: 1px solid var(--line); }
+  .exp .info { flex: 1; min-width: 0; }
+  .exp .info .t { font-weight: 600; font-size: .93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .exp .info .m { font-size: .76rem; color: var(--muted); }
+  .exp .a { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .exp .del { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; padding: 4px 6px; }
+  .exp .del:active { color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); font-size: .88rem; padding: 18px 0; }
+
+  .ghost-btn {
+    width: 100%; background: none; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 12px; padding: 12px; font-size: .9rem; cursor: pointer; margin-top: 4px;
+  }
+  .ghost-btn:active { border-color: var(--gold); color: var(--gold); }
+
+  #settings { display: none; }
+  #settings.open { display: block; }
+  #settings input { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Expense<span>Tracker</span></h1>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle theme">☾</button>
+  </header>
+
+  <div class="wrap">
+    <div class="month-nav">
+      <button class="nav-btn" id="prevM" aria-label="Previous month">‹</button>
+      <div class="lbl" id="monthLbl">December 2026</div>
+      <button class="nav-btn" id="nextM" aria-label="Next month">›</button>
+      <button class="all-btn" id="allBtn">All time</button>
+    </div>
+
+    <section class="hero">
+      <div class="tag" id="heroTag">Your money spent</div>
+      <div class="amt" id="heroAmt">₹0</div>
+      <div class="sub" id="heroSub"></div>
+    </section>
+
+    <section class="card">
+      <h2>Members</h2>
+      <div id="memberRows"></div>
+      <button class="ghost-btn" id="renameToggle">Rename members</button>
+      <div id="settings">
+        <div style="height:10px"></div>
+        <input type="text" id="nm0" maxlength="20" placeholder="Member 1 name">
+        <input type="text" id="nm1" maxlength="20" placeholder="Member 2 name">
+        <input type="text" id="nm2" maxlength="20" placeholder="Member 3 name">
+        <button class="ghost-btn" id="saveNames" style="border-color:var(--gold);color:var(--gold)">Save names</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Add expense</h2>
+      <form id="addForm">
+        <label class="f">Amount (₹)</label>
+        <div class="row"><input type="number" id="amt" inputmode="decimal" min="1" step="any" placeholder="0" required></div>
+        <label class="f">Whose money</label>
+        <div class="row" id="whoChips"></div>
+        <label class="f">Category</label>
+        <div class="row" id="catChips"></div>
+        <label class="f">Note (optional)</label>
+        <div class="row"><input type="text" id="note" maxlength="60" placeholder="e.g. dinner, petrol"></div>
+        <label class="f">Date</label>
+        <div class="row"><input type="date" id="date" required></div>
+        <button class="add-btn" type="submit">Add expense</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 id="listTitle">Expenses</h2>
+      <div id="list"></div>
+      <button class="ghost-btn" id="exportBtn">Export all as CSV</button>
+    </section>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "expense-tracker-v1";
+  var CATS = ["Food", "Groceries", "Travel", "Bills", "Shopping", "Other"];
+  var COLORS = ["#d9a521", "#5b9dd9", "#7bc47f"];
+
+  var state = load();
+  var cursor = new Date(); cursor.setDate(1);
+  var allTime = false;
+  var who = 0;
+  var cat = CATS[0];
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.members) && s.members.length === 3 && Array.isArray(s.expenses)) return s;
+    } catch (e) {}
+    return { members: ["Me", "Member 2", "Member 3"], expenses: [], theme: null };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  function fmt(n) {
+    return "₹" + Math.round(n).toLocaleString("en-IN");
+  }
+  function inPeriod(e) {
+    if (allTime) return true;
+    var d = e.date.slice(0, 7);
+    var c = cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0");
+    return d === c;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* Theme: follows phone until the user picks one */
+  function applyTheme() {
+    var t = state.theme;
+    if (!t) t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    document.getElementById("themeBtn").textContent = t === "dark" ? "☾" : "☀";
+    document.getElementById("metaTheme").setAttribute("content", t === "dark" ? "#0d0d0f" : "#f6f1e5");
+  }
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme");
+    state.theme = cur === "dark" ? "light" : "dark";
+    save(); applyTheme();
+  });
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () {
+    if (!state.theme) applyTheme();
+  });
+
+  function renderChips() {
+    var wc = document.getElementById("whoChips");
+    wc.innerHTML = "";
+    state.members.forEach(function (m, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (i === who ? " on" : "");
+      b.textContent = m;
+      b.addEventListener("click", function () { who = i; renderChips(); });
+      wc.appendChild(b);
+    });
+    var cc = document.getElementById("catChips");
+    cc.innerHTML = "";
+    CATS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (c === cat ? " on" : "");
+      b.textContent = c;
+      b.addEventListener("click", function () { cat = c; renderChips(); });
+      cc.appendChild(b);
+    });
+  }
+
+  function render() {
+    var monthName = cursor.toLocaleString("en-IN", { month: "long", year: "numeric" });
+    document.getElementById("monthLbl").textContent = allTime ? "All time" : monthName;
+    document.getElementById("allBtn").className = "all-btn" + (allTime ? " on" : "");
+
+    var list = state.expenses.filter(inPeriod);
+    var totals = [0, 0, 0], grand = 0;
+    list.forEach(function (e) { totals[e.member] += e.amount; grand += e.amount; });
+
+    document.getElementById("heroTag").textContent = state.members[0] === "Me" ? "Your money spent" : state.members[0] + "'s money spent";
+    document.getElementById("heroAmt").textContent = fmt(totals[0]);
+    document.getElementById("heroSub").textContent =
+      "of " + fmt(grand) + " total across " + state.members.length + " members" + (allTime ? "" : " in " + monthName);
+
+    var rows = document.getElementById("memberRows");
+    rows.innerHTML = "";
+    state.members.forEach(function (m, i) {
+      var pct = grand > 0 ? Math.round((totals[i] / grand) * 100) : 0;
+      var div = document.createElement("div");
+      div.className = "member-row";
+      div.innerHTML =
+        '<span class="dot" style="background:' + COLORS[i] + '"></span>' +
+        '<span class="nm">' + esc(m) + (i === 0 ? " <small>you</small>" : "") + "</span>" +
+        '<span class="val">' + fmt(totals[i]) + "</span>";
+      var bar = document.createElement("div");
+      bar.className = "bar";
+      bar.innerHTML = '<i style="width:' + pct + "%;background:" + COLORS[i] + '"></i>';
+      var wrap = document.createElement("div");
+      wrap.appendChild(div); wrap.appendChild(bar);
+      rows.appendChild(wrap);
+    });
+
+    document.getElementById("listTitle").textContent = "Expenses (" + list.length + ")";
+    var el = document.getElementById("list");
+    el.innerHTML = "";
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">No expenses yet. Add your first one above.</div>';
+    } else {
+      list.slice().sort(function (a, b) {
+        return a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1;
+      }).forEach(function (e) {
+        var d = new Date(e.date + "T00:00:00");
+        var row = document.createElement("div");
+        row.className = "exp";
+        row.innerHTML =
+          '<div class="info"><div class="t">' + esc(e.note || e.category) + "</div>" +
+          '<div class="m">' + esc(state.members[e.member]) + " · " + esc(e.category) + " · " +
+          d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + "</div></div>" +
+          '<div class="a">' + fmt(e.amount) + "</div>" +
+          '<button class="del" aria-label="Delete">×</button>';
+        row.querySelector(".del").addEventListener("click", function () {
+          state.expenses = state.expenses.filter(function (x) { return x.id !== e.id; });
+          save(); render();
+        });
+        el.appendChild(row);
+      });
+    }
+    renderChips();
+  }
+
+  document.getElementById("prevM").addEventListener("click", function () {
+    allTime = false; cursor.setMonth(cursor.getMonth() - 1); render();
+  });
+  document.getElementById("nextM").addEventListener("click", function () {
+    allTime = false; cursor.setMonth(cursor.getMonth() + 1); render();
+  });
+  document.getElementById("allBtn").addEventListener("click", function () {
+    allTime = !allTime; render();
+  });
+
+  document.getElementById("addForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var amt = parseFloat(document.getElementById("amt").value);
+    var date = document.getElementById("date").value;
+    if (!amt || amt <= 0 || !date) return;
+    state.expenses.push({
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+      amount: amt,
+      member: who,
+      category: cat,
+      note: document.getElementById("note").value.trim(),
+      date: date,
+      ts: Date.now()
+    });
+    save();
+    document.getElementById("amt").value = "";
+    document.getElementById("note").value = "";
+    allTime = false;
+    cursor = new Date(date + "T00:00:00"); cursor.setDate(1);
+    render();
+  });
+
+  document.getElementById("renameToggle").addEventListener("click", function () {
+    var s = document.getElementById("settings");
+    s.classList.toggle("open");
+    if (s.classList.contains("open")) {
+      for (var i = 0; i < 3; i++) document.getElementById("nm" + i).value = state.members[i];
+    }
+  });
+  document.getElementById("saveNames").addEventListener("click", function () {
+    for (var i = 0; i < 3; i++) {
+      var v = document.getElementById("nm" + i).value.trim();
+      if (v) state.members[i] = v;
+    }
+    save(); render();
+    document.getElementById("settings").classList.remove("open");
+  });
+
+  document.getElementById("exportBtn").addEventListener("click", function () {
+    var lines = ["date,member,category,note,amount"];
+    state.expenses.forEach(function (e) {
+      lines.push([e.date, state.members[e.member], e.category,
+        '"' + (e.note || "").replace(/"/g, '""') + '"', e.amount].join(","));
+    });
+    var blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "expenses.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById("date").value = new Date().toLocaleDateString("en-CA");
+  applyTheme();
+  render();
+})();
+</script>
+</body>
+</html>
