@@ -2,7 +2,7 @@ name: android
 on:
   workflow_dispatch:
   push:
-    paths: ['android-project.b64', 'index.html', 'upi.traineddata', '.github/workflows/android.yml']
+    paths: ['android-project.b64', 'index.html', 'upi.traineddata', '.github/workflows/android.yml', 'ci-fixtures/**']
 permissions:
   contents: write
 jobs:
@@ -20,7 +20,7 @@ jobs:
       - name: Unpack project and assemble offline assets
         run: |
           base64 -d android-project.b64 | tar -xz
-          cp t-gpay.png t-phonepe.png t-paytm.png android/ci/
+          cp ci-fixtures/1-t-gpay.png android/ci/t-gpay.png; cp ci-fixtures/2-t-phonepe.png android/ci/t-phonepe.png; cp ci-fixtures/3-t-paytm.png android/ci/t-paytm.png
           bash android/ci/assemble.sh
       - name: Signing key
         env:
