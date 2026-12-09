@@ -33,7 +33,8 @@ jobs:
       - name: Build release APK
         run: |
           export ML_VERSION_CODE=${{ github.run_number }} ML_VERSION_NAME=1.0.${{ github.run_number }}
-          cd android && gradle --no-daemon assembleRelease
+          cd android && gradle --no-daemon assembleRelease :sharehelper:assembleDebug
+          cp sharehelper/build/outputs/apk/debug/sharehelper-debug.apk ../sharehelper.apk
           cp app/build/outputs/apk/release/app-release.apk ../MoneyLedger-v1.0.${{ github.run_number }}.apk
       - name: Enable KVM
         run: |
