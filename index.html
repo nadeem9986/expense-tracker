@@ -992,5 +992,13 @@
   renderHome();
 })();
 </script>
+<script>
+// Register the service worker so the ledger opens without a network.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () { /* offline copy just will not be kept */ });
+  });
+}
+</script>
 </body>
 </html>
