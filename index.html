@@ -167,6 +167,7 @@
     transition: transform .18s var(--ease), box-shadow .2s, filter .2s; }
   .add-btn:active { transform: scale(.97); box-shadow: 0 4px 12px -6px rgba(217,165,33,.8); }
   .add-btn.ok { background: linear-gradient(135deg, #8fd694, #5db868); }
+  .add-btn.bad { background: linear-gradient(135deg, #e08a83, #c25f56); }
   .ghost-btn { border-radius: 14px; transition: transform .18s var(--ease), border-color .2s, color .2s, background .2s; }
   .ghost-btn:active { transform: scale(.98); background: var(--gold-soft); }
 
@@ -323,7 +324,12 @@
     } catch (e) {}
     return { members: ["Me", "Member 2", "Member 3"], txns: [], theme: null };
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  // Returns false when the device will not take the write (no space left, storage
+  // blocked). Callers must not tell the person their entry is saved in that case.
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+    catch (e) { return false; }
+  }
 
   /* ---------- image store (IndexedDB) ---------- */
   var db = null;
@@ -679,7 +685,8 @@
       date: date, ts: Date.now(), img: pendingImg ? pendingImg.id : null
     };
     var done = function () {
-      state.txns.push(t); save();
+      state.txns.push(t);
+      var stored = save();
       document.getElementById("amt").value = "";
       document.getElementById("note").value = "";
       pendingImg = null;
@@ -687,6 +694,14 @@
       shotBtn.textContent = "📷 Add screenshot";
       shotInput.value = "";
       renderHome();
+      var btn = document.querySelector("#addForm .add-btn");
+      if (!stored) {
+        toast("Not saved: this device has no space left. Download a backup.");
+        if (btn) { btn.classList.add("bad"); btn.textContent = "Not saved"; setTimeout(function () { btn.classList.remove("bad"); btn.textContent = "Save entry"; }, 2600); }
+        return;
+      }
+      toast("Entry saved");
+      if (btn) { btn.classList.add("ok"); btn.textContent = "\u2713 Saved"; setTimeout(function () { btn.classList.remove("ok"); btn.textContent = "Save entry"; }, 1300); }
     };
     if (pendingImg) imgPut(pendingImg.id, pendingImg.blob).then(done);
     else done();
@@ -977,9 +992,9 @@
   document.getElementById("addForm").addEventListener("submit", function () {
     var amt = parseFloat(document.getElementById("amt").value), btn = this.querySelector(".add-btn");
     if (amt > 0 && document.getElementById("date").value) {
-      buzz([12, 40, 12]); toast("Entry saved");
-      btn.classList.add("ok"); btn.textContent = "\u2713 Saved";
-      setTimeout(function () { btn.classList.remove("ok"); btn.textContent = "Save entry"; }, 1300);
+      // Only the write itself can say whether the entry was saved, so the
+      // confirmation happens in done() after save() has run.
+      buzz([12, 40, 12]);
     }
   });
   new MutationObserver(function () {
