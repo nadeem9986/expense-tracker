@@ -330,6 +330,14 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
     catch (e) { return false; }
   }
+  // Every change that can be refused goes through this, so the screen and the
+  // device agree: if the write fails, the change is undone instead of shown.
+  function saveOrUndo(undo, what) {
+    if (save()) return true;
+    undo();
+    toast("Could not " + what + ": this device refused the write. Download a backup.");
+    return false;
+  }
 
   /* ---------- image store (IndexedDB) ---------- */
   var db = null;
@@ -483,8 +491,9 @@
     }
     row.querySelector(".del").addEventListener("click", function () {
       if (!confirm("Delete this entry?")) return;
+      var before = state.txns;
       state.txns = state.txns.filter(function (x) { return x.id !== t.id; });
-      save();
+      if (!saveOrUndo(function () { state.txns = before; }, "delete that entry")) { renderHome(); renderStatement(); return; }
       if (t.img) imgDel(t.img);
       renderHome(); renderStatement();
     });
@@ -822,13 +831,15 @@
     Promise.all(mine.filter(function (t) { return t.img; }).map(function (t) { return imgDel(t.img); })).then(function () {
       state.txns = state.txns.filter(function (t) { return t.m !== i; });
       state.txns.forEach(function (t) { if (t.m > i) t.m -= 1; });
+      var beforeTxns = state.txns, beforeMembers = state.members.slice(), beforeWho = who, beforeStmt = stmtMember;
       state.members.splice(i, 1);
       draftNames = state.members.slice();
       if (who >= state.members.length || who === i) who = 0; else if (who > i) who -= 1;
       stmtMember = 0;
       document.getElementById("stmtView").classList.remove("on");
       document.getElementById("homeView").classList.add("on");
-      save(); renderHome(); renderPeopleEditor();
+      if (!saveOrUndo(function () { state.txns = beforeTxns; state.members = beforeMembers; draftNames = beforeMembers.slice(); who = beforeWho; stmtMember = beforeStmt; }, "remove that person")) { renderHome(); renderPeopleEditor(); return; }
+      renderHome(); renderPeopleEditor();
     });
   }
   document.getElementById("renameToggle").addEventListener("click", function () {
@@ -843,13 +854,16 @@
     if (state.members.length >= 30) { alert("That is the maximum number of people."); return; }
     applyDraftNames();
     state.members.push(v);
-    inp.value = "";
     draftNames = state.members.slice();
-    save(); renderHome(); renderPeopleEditor();
+    if (!saveOrUndo(function () { state.members.pop(); draftNames = state.members.slice(); }, "add that person")) { renderPeopleEditor(); return; }
+    inp.value = "";
+    renderHome(); renderPeopleEditor();
   });
   document.getElementById("saveNames").addEventListener("click", function () {
+    var beforeNames = state.members.slice();
     applyDraftNames();
-    save(); renderHome();
+    if (!saveOrUndo(function () { state.members = beforeNames; draftNames = beforeNames.slice(); }, "save the names")) { renderPeopleEditor(); return; }
+    renderHome();
     document.getElementById("settings").classList.remove("open");
   });
 
@@ -894,8 +908,10 @@
           return fetch(p.images[id]).then(function (x) { return x.blob(); }).then(function (b) { return imgPut(id, b); });
         });
         Promise.all(jobs).then(function () {
+          var prevMembers = state.members, prevTxns = state.txns;
           state.members = p.members; state.txns = p.txns;
-          save(); renderHome();
+          if (!saveOrUndo(function () { state.members = prevMembers; state.txns = prevTxns; }, "restore that backup")) { renderHome(); return; }
+          renderHome();
           alert("Backup restored.");
         });
       } catch (e) { alert("That file is not a valid backup."); }
