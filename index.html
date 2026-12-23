@@ -693,7 +693,7 @@
       note: document.getElementById("note").value.trim(),
       date: date, ts: Date.now(), img: pendingImg ? pendingImg.id : null
     };
-    var done = function () {
+    var done = function (shotKept) {
       state.txns.push(t);
       var stored = save();
       document.getElementById("amt").value = "";
@@ -709,11 +709,14 @@
         if (btn) { btn.classList.add("bad"); btn.textContent = "Not saved"; setTimeout(function () { btn.classList.remove("bad"); btn.textContent = "Save entry"; }, 2600); }
         return;
       }
-      toast("Entry saved");
+      toast(shotKept === false ? "Entry saved, without the screenshot: this device would not store it." : "Entry saved");
       if (btn) { btn.classList.add("ok"); btn.textContent = "\u2713 Saved"; setTimeout(function () { btn.classList.remove("ok"); btn.textContent = "Save entry"; }, 1300); }
     };
-    if (pendingImg) imgPut(pendingImg.id, pendingImg.blob).then(done);
-    else done();
+    // The screenshot lives in a separate store. If that store refuses it, the entry
+    // is still worth keeping, so it is saved without the picture rather than lost.
+    if (pendingImg) {
+      imgPut(pendingImg.id, pendingImg.blob).then(function () { done(true); }, function () { t.img = null; done(false); });
+    } else done(true);
   });
 
   /* ---------- saving files (browser download, or Android app bridge) ---------- */
