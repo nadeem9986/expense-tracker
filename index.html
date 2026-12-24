@@ -810,11 +810,18 @@
       .sort(function (a, b) { return a.date === b.date ? a.ts - b.ts : a.date < b.date ? -1 : 1; });
     var run = 0;
     var lines = ["date,type,note,amount,balance,has_screenshot"];
+    var paise = function (n) { return Math.round(n * 100) / 100; };
     rows.forEach(function (t) {
-      run += t.type === "in" ? t.amount : -t.amount;
+      // Money is added in paise and written back rounded, so a statement never
+      // carries float noise like 0.30000000000000004 into someone's spreadsheet.
+      run = paise(run + (t.type === "in" ? t.amount : -t.amount));
+      var note = (t.note || "").replace(/"/g, '""');
+      // A note that starts with = + - @ (or a tab) opens as a formula in a
+      // spreadsheet, so it is marked as plain text before it leaves the app.
+      if (/^[=+\-@\t\r]/.test(note)) note = "'" + note;
       lines.push([t.date, t.type === "in" ? "money in" : "spent",
-        '"' + (t.note || "").replace(/"/g, '""') + '"',
-        (t.type === "in" ? "" : "-") + t.amount, run, t.img ? "yes" : "no"].join(","));
+        '"' + note + '"',
+        (t.type === "in" ? "" : "-") + paise(t.amount), run, t.img ? "yes" : "no"].join(","));
     });
     return lines.join("\n");
   }
