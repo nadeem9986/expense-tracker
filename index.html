@@ -879,21 +879,24 @@
   /* ---------- backup / restore ---------- */
   document.getElementById("backupBtn").addEventListener("click", function () {
     var ids = state.txns.filter(function (t) { return t.img; }).map(function (t) { return t.img; });
+    var missed = 0; // screenshots this device would not hand back
     Promise.all(ids.map(function (id) {
       return imgGet(id).then(function (blob) {
-        if (!blob) return [id, null];
+        if (!blob) { missed += 1; return [id, null]; }
         return new Promise(function (res) {
           var r = new FileReader();
           r.onload = function () { res([id, r.result]); };
+          r.onerror = function () { missed += 1; res([id, null]); };
           r.readAsDataURL(blob);
         });
-      });
+      }, function () { missed += 1; return [id, null]; });
     })).then(function (pairs) {
       var images = {};
       pairs.forEach(function (p) { if (p[1]) images[p[0]] = p[1]; });
       var payload = { app: "money-ledger", version: 1, members: state.members, txns: state.txns, images: images };
       var blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
       saveBlob(blob, "money-ledger-backup-" + new Date().toLocaleDateString("en-CA").replace(/-/g, "") + ".json", true);
+      if (missed) toast("Backup saved, but " + missed + " screenshot" + (missed === 1 ? "" : "s") + " could not be read and " + (missed === 1 ? "is" : "are") + " not in the file.");
     });
   });
   document.getElementById("restoreBtn").addEventListener("click", function () {
@@ -907,16 +910,18 @@
       try {
         var p = JSON.parse(r.result);
         if (p.app !== "money-ledger" || !Array.isArray(p.txns) || !Array.isArray(p.members) || p.members.length < 1) throw 0;
+        var missed = 0; // screenshots in the file that this device would not take
         var jobs = Object.keys(p.images || {}).map(function (id) {
-          return fetch(p.images[id]).then(function (x) { return x.blob(); }).then(function (b) { return imgPut(id, b); });
+          return fetch(p.images[id]).then(function (x) { return x.blob(); }).then(function (b) { return imgPut(id, b); })
+            .catch(function () { missed += 1; });
         });
         Promise.all(jobs).then(function () {
           var prevMembers = state.members, prevTxns = state.txns;
           state.members = p.members; state.txns = p.txns;
           if (!saveOrUndo(function () { state.members = prevMembers; state.txns = prevTxns; }, "restore that backup")) { renderHome(); return; }
           renderHome();
-          alert("Backup restored.");
-        });
+          alert("Backup restored." + (missed ? " " + missed + " screenshot" + (missed === 1 ? "" : "s") + " could not be stored on this device." : ""));
+        }, function () { alert("The backup could not be read."); });
       } catch (e) { alert("That file is not a valid backup."); }
     };
     r.readAsText(f);
