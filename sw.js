@@ -23,9 +23,17 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
-  // Opening the app always gets the cached shell, online or not.
+  // Opening the app: take the fresh page when the network answers, and keep a
+  // copy for offline. Serving the cached page first would freeze the app at the
+  // version that was installed, so a fix shipped later would never reach anyone.
   if (request.mode === 'navigate') {
-    event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(request)));
+    event.respondWith(
+      fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+        return response;
+      }).catch(() => caches.match('./index.html'))
+    );
     return;
   }
 
