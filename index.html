@@ -652,10 +652,21 @@
     if (dm) {
       var mon = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(dm[2].toLowerCase().slice(0, 3)) / 3 + 1;
       var yr = dm[3].length === 2 ? "20" + dm[3] : dm[3];
-      out.date = yr + "-" + String(mon).padStart(2, "0") + "-" + String(dm[1]).padStart(2, "0");
+      if (mon >= 1 && mon <= 12 && Number(dm[1]) >= 1 && Number(dm[1]) <= 31) {
+        out.date = yr + "-" + String(mon).padStart(2, "0") + "-" + String(dm[1]).padStart(2, "0");
+      }
     } else {
       var dm2 = t.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
-      if (dm2) out.date = dm2[3] + "-" + dm2[2].padStart(2, "0") + "-" + dm2[1].padStart(2, "0");
+      if (dm2) {
+        var first = Number(dm2[1]), second = Number(dm2[2]);
+        var day = first, mon = second;
+        // A receipt can print the date either way round. 24 cannot be a month, so
+        // "12/24/2026" is month first; anything else is read day first.
+        if (second > 12 && first <= 12) { day = second; mon = first; }
+        if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+          out.date = dm2[3] + "-" + String(mon).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+        }
+      }
     }
     return out;
   }
