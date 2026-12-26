@@ -850,9 +850,16 @@
     applyDraftNames();
     if (mine.length) saveBlob(new Blob([statementCsv(i)], { type: "text/csv" }), "statement-" + name.toLowerCase().replace(/\s+/g, "-") + "-removed.csv", false);
     Promise.all(mine.filter(function (t) { return t.img; }).map(function (t) { return imgDel(t.img); })).then(function () {
-      state.txns = state.txns.filter(function (t) { return t.m !== i; });
-      state.txns.forEach(function (t) { if (t.m > i) t.m -= 1; });
-      var beforeTxns = state.txns, beforeMembers = state.members.slice(), beforeWho = who, beforeStmt = stmtMember;
+      // Copy the entries before the people are renumbered: undo puts the people back,
+      // so each entry has to come back on the person it belonged to, not on whoever
+      // moved into that slot.
+      var beforeTxns = state.txns.map(function (t) { return Object.assign({}, t); });
+      state.txns = state.txns.filter(function (t) { return t.m !== i; }).map(function (t) {
+        var copy = Object.assign({}, t);
+        if (copy.m > i) copy.m -= 1;
+        return copy;
+      });
+      var beforeMembers = state.members.slice(), beforeWho = who, beforeStmt = stmtMember;
       state.members.splice(i, 1);
       draftNames = state.members.slice();
       if (who >= state.members.length || who === i) who = 0; else if (who > i) who -= 1;
