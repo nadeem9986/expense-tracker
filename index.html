@@ -939,7 +939,23 @@
           // An entry must not keep pointing at a picture that did not arrive, or the
           // app claims a screenshot it cannot show and the statement says "yes".
           p.txns.forEach(function (t) { if (t.img && lost[t.img]) t.img = null; });
-          state.members = p.members; state.txns = p.txns;
+          // A backup is a file from outside. Each entry is rebuilt from the fields the
+          // app uses, with the types it expects, so nothing in the file becomes markup.
+          var todayIso = new Date().toLocaleDateString("en-CA");
+          p.txns = p.txns.filter(function (t) { return t && typeof t === "object"; }).map(function (t) {
+            return {
+              id: typeof t.id === "string" && t.id ? t.id : uid(),
+              m: Math.max(0, Math.min(p.members.length - 1, parseInt(t.m, 10) || 0)),
+              type: t.type === "in" ? "in" : "out",
+              amount: Number(t.amount) || 0,
+              note: String(t.note || "").slice(0, 200),
+              date: /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : todayIso,
+              ts: Number(t.ts) || Date.now(),
+              img: typeof t.img === "string" ? t.img : null
+            };
+          });
+          state.members = p.members.map(function (n) { return String(n).slice(0, 40); });
+          state.txns = p.txns;
           if (!saveOrUndo(function () { state.members = prevMembers; state.txns = prevTxns; }, "restore that backup")) { renderHome(); return; }
           renderHome();
           alert("Backup restored." + (missed ? " " + missed + " screenshot" + (missed === 1 ? "" : "s") + " could not be stored on this device." : ""));
