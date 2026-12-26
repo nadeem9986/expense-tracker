@@ -632,7 +632,12 @@
     var re = /(?:Rs\.?|INR)\s*([0-9][0-9,]{0,9}(?:\.\d{1,2})?)/gi;
     while ((m = re.exec(t))) {
       var v = parseFloat(m[1].replace(/,/g, ""));
-      if (v > best && v < 10000000) best = v;
+      if (!(v > 0 && v < 10000000)) continue;
+      // "Avl Bal Rs 12,345.67" is what is left in the account, not what was spent:
+      // reading the biggest number on the screen read the balance instead of the payment.
+      var before = t.slice(Math.max(0, m.index - 24), m.index).toLowerCase();
+      if (/\b(?:bal|balance|avl|available)\b[^0-9]{0,12}$/.test(before)) continue;
+      if (v > best) best = v;
     }
     if (best) out.amount = best;
     var lines = t.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
