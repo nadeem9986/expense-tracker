@@ -248,20 +248,20 @@
       <h2>Add entry</h2>
       <div style="color:var(--muted);font-size:.8rem;margin:-6px 0 10px">Type it in yourself, or add a payment screenshot to fill it in for you. You can also share a screenshot to this app straight from GPay, PhonePe, Paytm or your gallery.</div>
       <form id="addForm">
-        <label class="f">Person</label>
-        <div class="row" id="whoChips"></div>
-        <label class="f">Type</label>
-        <div class="row" id="typeChips"></div>
-        <label class="f">Amount (₹)</label>
+        <span class="f" id="whoLabel">Person</span>
+        <div class="row" id="whoChips" role="group" aria-labelledby="whoLabel"></div>
+        <span class="f" id="typeLabel">Type</span>
+        <div class="row" id="typeChips" role="group" aria-labelledby="typeLabel"></div>
+        <label class="f" for="amt">Amount (₹)</label>
         <div class="row"><input type="number" id="amt" inputmode="decimal" min="1" step="any" placeholder="0" required></div>
-        <label class="f">Note</label>
+        <label class="f" for="note">Note</label>
         <div class="row"><input type="text" id="note" maxlength="60" placeholder="e.g. rent share, groceries"></div>
-        <label class="f">Date</label>
+        <label class="f" for="date">Date</label>
         <div class="row"><input type="date" id="date" required></div>
-        <label class="f">Payment screenshot (optional, proof for their spends)</label>
+        <span class="f" id="shotLabel">Payment screenshot (optional, proof for their spends)</span>
         <div class="row">
-          <button type="button" class="shot-btn" id="shotBtn">📷 Add screenshot</button>
-          <input type="file" id="shotInput" accept="image/*" style="display:none">
+          <button type="button" class="shot-btn" id="shotBtn" aria-describedby="shotLabel">📷 Add screenshot</button>
+          <input type="file" id="shotInput" accept="image/*" aria-label="Payment screenshot" style="display:none">
         </div>
         <button class="add-btn" type="submit">Save entry</button>
       </form>
