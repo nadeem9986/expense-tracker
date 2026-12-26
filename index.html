@@ -380,8 +380,9 @@
 
   /* ---------- helpers ---------- */
   function fmt(n) {
-    var neg = n < 0;
-    return (neg ? "-₹" : "₹") + Math.round(Math.abs(n)).toLocaleString("en-IN");
+    // Round first, then take the sign: a balance of -0.4 used to print "-₹0".
+    var v = Math.round(Math.abs(n));
+    return (n < 0 && v > 0 ? "-₹" : "₹") + v.toLocaleString("en-IN");
   }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
