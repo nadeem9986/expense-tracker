@@ -918,12 +918,16 @@
         var p = JSON.parse(r.result);
         if (p.app !== "money-ledger" || !Array.isArray(p.txns) || !Array.isArray(p.members) || p.members.length < 1) throw 0;
         var missed = 0; // screenshots in the file that this device would not take
+        var lost = {}; // and which entries pointed at them
         var jobs = Object.keys(p.images || {}).map(function (id) {
           return fetch(p.images[id]).then(function (x) { return x.blob(); }).then(function (b) { return imgPut(id, b); })
-            .catch(function () { missed += 1; });
+            .catch(function () { missed += 1; lost[id] = true; });
         });
         Promise.all(jobs).then(function () {
           var prevMembers = state.members, prevTxns = state.txns;
+          // An entry must not keep pointing at a picture that did not arrive, or the
+          // app claims a screenshot it cannot show and the statement says "yes".
+          p.txns.forEach(function (t) { if (t.img && lost[t.img]) t.img = null; });
           state.members = p.members; state.txns = p.txns;
           if (!saveOrUndo(function () { state.members = prevMembers; state.txns = prevTxns; }, "restore that backup")) { renderHome(); return; }
           renderHome();
