@@ -318,10 +318,19 @@
   var stmtMember = 0;
 
   function load() {
+    var raw = null;
     try {
-      var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.members) && s.members.length >= 1 && Array.isArray(s.txns)) return s;
-    } catch (e) {}
+      raw = localStorage.getItem(KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && Array.isArray(s.members) && s.members.length >= 1 && Array.isArray(s.txns)) return s;
+      }
+    } catch (e) {
+      /* fall through: a book that will not parse is kept below before it is written over */
+    }
+    // Starting from an empty book would let the next save replace the only copy,
+    // so the text that would not load is kept aside first.
+    if (raw) { try { localStorage.setItem(KEY + "-unreadable", raw); } catch (e) {} }
     return { members: ["Me", "Member 2", "Member 3"], txns: [], theme: null };
   }
   // Returns false when the device will not take the write (no space left, storage
