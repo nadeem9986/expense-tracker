@@ -864,7 +864,10 @@
     if (!confirm(msg)) return;
     applyDraftNames();
     if (mine.length) saveBlob(new Blob([statementCsv(i)], { type: "text/csv" }), "statement-" + name.toLowerCase().replace(/\s+/g, "-") + "-removed.csv", false);
-    Promise.all(mine.filter(function (t) { return t.img; }).map(function (t) { return imgDel(t.img); })).then(function () {
+    // The screenshots go only once the book is written: deleting them first left the
+    // person back in the book after a refused write with their proof already gone.
+    var doomed = mine.filter(function (t) { return t.img; }).map(function (t) { return t.img; });
+    Promise.resolve().then(function () {
       // Copy the entries before the people are renumbered: undo puts the people back,
       // so each entry has to come back on the person it belonged to, not on whoever
       // moved into that slot.
@@ -882,6 +885,7 @@
       document.getElementById("stmtView").classList.remove("on");
       document.getElementById("homeView").classList.add("on");
       if (!saveOrUndo(function () { state.txns = beforeTxns; state.members = beforeMembers; draftNames = beforeMembers.slice(); who = beforeWho; stmtMember = beforeStmt; }, "remove that person")) { renderHome(); renderPeopleEditor(); return; }
+      doomed.forEach(function (id) { imgDel(id); });
       renderHome(); renderPeopleEditor();
     });
   }
