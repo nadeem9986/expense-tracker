@@ -964,12 +964,16 @@
           // A backup is a file from outside. Each entry is rebuilt from the fields the
           // app uses, with the types it expects, so nothing in the file becomes markup.
           var todayIso = new Date().toLocaleDateString("en-CA");
-          p.txns = p.txns.filter(function (t) { return t && typeof t === "object"; }).map(function (t) {
+          // An amount that is not a positive number is not money: -500 lands as a spend
+          // that raises the balance, and "abc" lands as a zero-rupee entry.
+          p.txns = p.txns.filter(function (t) {
+            return t && typeof t === "object" && isFinite(Number(t.amount)) && Math.abs(Number(t.amount)) > 0;
+          }).map(function (t) {
             return {
               id: typeof t.id === "string" && t.id ? t.id : uid(),
               m: Math.max(0, Math.min(p.members.length - 1, parseInt(t.m, 10) || 0)),
               type: t.type === "in" ? "in" : "out",
-              amount: Number(t.amount) || 0,
+              amount: Math.abs(Number(t.amount)),
               note: String(t.note || "").slice(0, 200),
               date: /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : todayIso,
               ts: Number(t.ts) || Date.now(),
