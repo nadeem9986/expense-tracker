@@ -756,9 +756,19 @@
       return;
     }
     var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    var url = URL.createObjectURL(blob);
+    a.href = url;
     a.download = name;
+    // The link has to be in the page for the click to count as a download in every
+    // browser, and the blob URL has to be handed back afterwards: it was never
+    // revoked, so the page kept every file it ever downloaded in memory.
+    a.style.display = "none";
+    document.body.appendChild(a);
     a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 10000);
   }
   function ocrOpts(lang) {
     if (window.AndroidBridge) {
