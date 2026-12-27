@@ -533,7 +533,9 @@
     });
     document.getElementById("stmtAmt").textContent = fmt(bal);
     document.getElementById("stmtSub").textContent = "in " + fmt(tin) + " · spent " + fmt(tout);
-    document.getElementById("stmtTitle").textContent = name + "'s statement";
+    // The tag above already says "Your own balance" for this book; the title said
+    // "Me's statement", which is the default person's name talking about itself.
+    document.getElementById("stmtTitle").textContent = name === "Me" ? "Your statement" : name + "'s statement";
 
     var el = document.getElementById("stmtList");
     el.innerHTML = "";
