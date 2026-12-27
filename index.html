@@ -1005,7 +1005,12 @@
               img: typeof t.img === "string" ? t.img : null
             };
           });
-          state.members = p.members.map(function (n) { return String(n).slice(0, 40); });
+          // A name that is blank or only spaces leaves an empty chip and a person you
+          // cannot tell apart from the others, so each one gets a name you can change.
+          state.members = p.members.map(function (n, i) {
+            var name = String(n == null ? "" : n).trim().slice(0, 40);
+            return name || "Person " + (i + 1);
+          });
           state.txns = p.txns;
           if (!saveOrUndo(function () { state.members = prevMembers; state.txns = prevTxns; }, "restore that backup")) { renderHome(); return; }
           renderHome();
