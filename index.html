@@ -389,9 +389,15 @@
 
   /* ---------- helpers ---------- */
   function fmt(n) {
-    // Round first, then take the sign: a balance of -0.4 used to print "-₹0".
-    var v = Math.round(Math.abs(n));
-    return (n < 0 && v > 0 ? "-₹" : "₹") + v.toLocaleString("en-IN");
+    // Paise are real money. Rounding every amount to whole rupees made two rows of
+    // ₹10.50 read ₹11 and ₹11 under a total of ₹21, so the rows did not add up to the
+    // total on screen. An amount keeps its paise when it has any, and a whole one
+    // stays whole. The sign is taken after rounding, so -0.4 is -₹0.40, not "-₹0".
+    var v = Math.round(Math.abs(n) * 100) / 100;
+    var text = v % 1 === 0
+      ? v.toLocaleString("en-IN")
+      : v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (n < 0 && v > 0 ? "-₹" : "₹") + text;
   }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
