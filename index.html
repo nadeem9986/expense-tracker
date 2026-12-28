@@ -253,7 +253,7 @@
         <span class="f" id="typeLabel">Type</span>
         <div class="row" id="typeChips" role="group" aria-labelledby="typeLabel"></div>
         <label class="f" for="amt">Amount (₹)</label>
-        <div class="row"><input type="number" id="amt" inputmode="decimal" min="1" step="any" placeholder="0" required></div>
+        <div class="row"><input type="number" id="amt" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required></div>
         <label class="f" for="note">Note</label>
         <div class="row"><input type="text" id="note" maxlength="60" placeholder="e.g. rent share, groceries"></div>
         <label class="f" for="date">Date</label>
@@ -716,9 +716,16 @@
 
   document.getElementById("addForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var amt = parseFloat(document.getElementById("amt").value);
+    // Money is rupees and paise. "1.234" used to be kept exactly as typed while every
+    // screen rounded it to 1.23, so a few such rows added up to a total the rows did not
+    // show. The typed value is rounded to paise before it is stored, and a value that is
+    // not money says so instead of leaving the button looking dead.
+    var amt = Math.round(parseFloat(document.getElementById("amt").value) * 100) / 100;
     var date = document.getElementById("date").value;
-    if (!amt || amt <= 0 || !date) return;
+    if (!isFinite(amt) || amt <= 0 || !date) {
+      toast(!date ? "Pick a date for this entry" : "Enter an amount above zero");
+      return;
+    }
     if (ttype === "out" && who !== 0 && !pendingImg) {
       if (!confirm("No proof screenshot attached. Save anyway?")) return;
     }
