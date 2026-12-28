@@ -739,6 +739,10 @@
       renderHome();
       var btn = document.querySelector("#addForm .add-btn");
       if (!stored) {
+        // The entry is in memory but not on the device. Take it back off the screen as
+        // well, or the app shows money it did not keep and a reload silently loses it.
+        state.txns = state.txns.filter(function (x) { return x.id !== t.id; });
+        renderHome();
         toast("Not saved: this device has no space left. Download a backup.");
         if (btn) { btn.classList.add("bad"); btn.textContent = "Not saved"; setTimeout(function () { btn.classList.remove("bad"); btn.textContent = "Save entry"; }, 2600); }
         return;
