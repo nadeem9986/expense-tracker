@@ -661,6 +661,12 @@
     var lines = t.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
     for (var i = 0; i < lines.length; i++) {
       var pm = lines[i].match(/^(?:paid to|paying|payment to|received from|from|to)\b[:\-]?\s*(.+)$/i);
+      if (!pm && /^(?:paid|sent|received|credited|debited|payment)\b/i.test(lines[i])) {
+        // "Paid ₹1,250 to Ravi" is one line on most UPI screens and in the SMS, so the name
+        // is not at the start of the line. Only a capitalised name is taken, so
+        // "paid 500 from my account" does not become a person called "my account".
+        pm = lines[i].match(/\b(?:to|from)\s+([A-Z][A-Za-z0-9 .&']*)$/);
+      }
       if (pm) {
         var name = pm[1].replace(/[^A-Za-z0-9 .&']/g, " ").replace(/\s+/g, " ").trim();
         if (name.length < 3 && i + 1 < lines.length)
